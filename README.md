@@ -12,9 +12,9 @@
 
 ## 📋 Présentation
 
-**Arcade Share** est un SDK qui intègre la fonctionnalité de *cast amélioré* d'Audio_Arcade directement dans vos applications musicales. Il permet le partage de musique à distance, de façon synchronisée, **sans que les auditeurs aient besoin d'être sur la même connexion internet**. Vous restez le maître de la session : les auditeurs ne peuvent que mettre en pause ou reprendre la lecture de leur côté uniquement.
+**Arcade Share** est un SDK qui intègre la fonctionnalité de *cast amélioré* d'Audio_Arcade directement dans vos applications musicales. Il permet le partage de musique à distance, de façon synchronisée, **sans que les auditeurs aient besoin d'être sur la même connexion internet**. Un hôte diffuse l'état de lecture (titre, artiste, position…) et la musique en cours, et jusqu'à 6 invités l'écoutent en synchro. Vous restez le maître de la session : les auditeurs ne peuvent que mettre en pause ou reprendre la lecture de leur côté uniquement.
 
-> ℹ️ **À noter:** le code de session fonctionne uniquement **de vous vers un autre appareil**. Il n'est pas possible d'écouter votre propre musique via ce code sur le même compte — le partage est conçu pour être partagé avec d'autres personnes, pas avec vous-même.
+> ℹ️ **À noter :** le code de session fonctionne uniquement **de vous vers un autre appareil**. Il n'est pas possible d'écouter votre propre musique via ce code sur le même compte — le partage est conçu pour être partagé avec d'autres personnes, pas avec vous-même.
 
 ---
 
@@ -27,6 +27,17 @@
 | 👑 **Contrôle maître** | L'hôte garde la main sur tout. Les auditeurs peuvent uniquement pause / reprendre de leur côté. |
 | 🔗 **Compte lié et pseudo vérifié** *(V4)* | L'utilisateur lie son appareil à son compte Audio_Arcade : son pseudo réservé devient un pseudo **vérifié** et ne peut plus être usurpé. |
 | ✅ **Certification** | Ton application peut être certifiée par Audio_Arcade, et le SDK expose ce statut. |
+
+---
+
+## 🆕 Nouveautés de la 4.0
+
+- **Compte Audio_Arcade lié** : l'utilisateur lie son appareil à son compte et obtient un **pseudo vérifié**. Un pseudo réservé ne peut plus être usurpé.
+- **Plateforme déclarée** : chaque appli indique sa plateforme (Windows, Android…), visible dans « Applications connectées » du compte.
+- **Pseudo vérifié des participants** : l'invité voit le pseudo vérifié de l'hôte, et l'hôte celui de ses invités.
+- **Reconnexion plus robuste**, avec un événement dédié quand elle est abandonnée.
+
+> ℹ️ Les applications qui utilisent une version précédente continuent de fonctionner. Une version dépréciée est acceptée, avec un avertissement.
 
 ---
 
@@ -83,23 +94,26 @@
 10. [Référence des méthodes](#9-référence-des-méthodes)
 11. [Référence des événements](#10-référence-des-événements)
 12. [Migration depuis la V3 et historique](#11-migration-depuis-la-v3-et-historique)
+13. [Limites](#12-limites)
 
 ---
 
 ## 🔑 Authentification (appId)
 
-Chaque application qui utilise ArcadeShare doit posséder son propre `appId`, fourni par l'équipe Audio_Arcade ([formulaire de contact](https://audio-arcade.odoo.com/contactus)). Il permet d'autoriser ou de révoquer l'accès application par application.
+Chaque application qui intègre le SDK possède son **propre identifiant** (`appId`). Crée et gère tes identifiants depuis l'[espace développeur](https://audio-arcade.fr.eu.org/developpeur). Ils permettent d'identifier une application et de révoquer ses liaisons de compte, application par application.
+
+> ℹ️ La certification reste attribuée par l'équipe Audio_Arcade : la création d'un identifiant ne certifie pas automatiquement une application.
 
 | Élément | Qui le fournit | Rôle |
 |---|---|---|
-| `appId` | Toi (obtenu auprès d'Audio_Arcade) | Identifie ton application auprès du serveur |
+| `appId` | Toi (créé dans l'[espace développeur](https://audio-arcade.fr.eu.org/developpeur)) | Identifie ton application auprès du serveur |
 | `versionId` | Le SDK (intégré, ne pas modifier) | Identifie la version du SDK utilisée |
 
 | Situation | Comportement sous Windows |
 |---|---|
-| `appId` inconnu ou désactivé | `OnAuthRejected` + exception `UnauthorizedAccessException` à `ConnectAsync()` |
+| `appId` inconnu ou désactivé | `OnAuthRejected` + exception `UnauthorizedAccessException` à `ConnectAsync()` (le motif est à afficher tel quel) |
 | Application révoquée en cours de session | `OnAuthRejected`, sans nouvelle tentative de reconnexion |
-| Version du SDK dépréciée (fonctionne encore) | `OnDeprecatedVersion` |
+| Version du SDK dépréciée (fonctionne encore) | `OnDeprecatedVersion` : message à montrer une seule fois à l'utilisateur |
 | Version du SDK inconnue | Connexion refusée : télécharge la dernière version du SDK |
 | Application non certifiée | Aucun blocage : `IsCertified` vaut `false` (voir section 8) |
 
@@ -123,7 +137,7 @@ dotnet add package ArcadeShare --version 4.0.0
 
 **Depuis le site** : [https://www.nuget.org/packages/ArcadeShare](https://www.nuget.org/packages/ArcadeShare)
 
-> ℹ️ Avec NuGet, les dépendances (`Newtonsoft.Json` et `System.Management`) sont installées automatiquement : tu n'as rien d'autre à ajouter.
+> ℹ️ Le package cible **.NET Standard 2.1** et installe lui-même ses dépendances (`Newtonsoft.Json`) : tu n'as rien d'autre à ajouter.
 
 ### Option B — Fichier DLL
 
@@ -139,12 +153,11 @@ Ajoute le fichier suivant à ton projet Visual Studio :
 
 Clic droit sur **Dépendances** → **Ajouter une référence** → **Parcourir** → sélectionne `ArcadeShare.dll`.
 
-Installe ensuite ces packages NuGet (clic droit sur le projet → *Gérer les packages NuGet*) :
+Installe ensuite ce package NuGet (clic droit sur le projet → *Gérer les packages NuGet*) :
 
 | Package | Version |
 |---|---|
 | Newtonsoft.Json | >= 13.0 |
-| System.Management | >= 8.0 |
 
 > ⚠️ N'utilise pas en même temps le package NuGet **et** une référence vers la DLL : deux versions du SDK seraient chargées, et l'application planterait au lancement (`Could not load file or assembly 'ArcadeShare'`). Choisis l'une des deux options.
 
@@ -165,7 +178,7 @@ Le constructeur exige ton `appId`. Le plus simple est de le centraliser dans une
 ```csharp
 internal static class ArcadeShareConfig
 {
-    public const string AppId = "TON_APP_ID";   // fourni par Audio_Arcade
+    public const string AppId = "TON_APP_ID";   // créé dans l'espace développeur
 
     // Sans compte lié : identique à la V3
     public static ArcadeShareClient CreateClient() => new ArcadeShareClient(AppId);
@@ -203,6 +216,8 @@ private static string GetDeviceSerial()
 ```
 
 > ℹ️ Cette méthode retourne un identifiant stable même après redémarrage. C'est cet ID qui permet d'accéder aux rooms permanentes. Pour les pseudos réservés, la méthode recommandée depuis la V4 est la **liaison de compte** (section 7).
+
+> ℹ️ Cet exemple utilise `System.Management` : il est fourni par le framework .NET Framework, mais sur .NET 5 et plus, ajoute le package NuGet `System.Management` (>= 8.0) à **ton** projet. Le SDK, lui, n'en a pas besoin.
 
 ---
 
@@ -260,7 +275,7 @@ _arcadeShare = client;
 
 > ℹ️ `CreateRoomAsync` envoie la demande : la room n'existe vraiment qu'une fois `OnRoomCreated` reçu. Un refus (pseudo réservé, limite de rooms atteinte…) arrive par `OnError`.
 
-> ℹ️ La reconnexion après une coupure réseau est **automatique** (jusqu'à 25 tentatives, délai croissant plafonné à 15 s, soit environ 5 minutes — la durée pendant laquelle le serveur conserve la room de l'hôte) : n'ajoute pas ta propre logique dans `OnDisconnected`. Après une reconnexion, `OnRoomCreated` est déclenché à nouveau pour la même room : affiche ton message « Cast démarré » une seule fois. Si toutes les tentatives échouent, `OnReconnectFailed` est déclenché, puis `OnError`.
+> ℹ️ La reconnexion après une coupure réseau est **automatique** (jusqu'à 25 tentatives, délai croissant plafonné à 15 s, soit environ 5 minutes — la durée pendant laquelle le serveur conserve la room de l'hôte) : n'ajoute pas ta propre logique dans `OnDisconnected`. `OnReconnecting(tentative)` et `OnReconnected` te permettent d'informer l'utilisateur. Après une reconnexion, `OnRoomCreated` est déclenché à nouveau pour la même room : affiche ton message « Cast démarré » une seule fois. Si toutes les tentatives échouent, `OnReconnectFailed` est déclenché (abandon), puis `OnError`.
 
 ### Boucle d'envoi d'état (toutes les 2 secondes)
 
@@ -274,11 +289,11 @@ private void StartStateLoop()
             try
             {
                 await _arcadeShare.SendStateAsync(
-                    position:  audioFile.CurrentTime.TotalSeconds,
+                    position:  audioFile.CurrentTime.TotalSeconds,   // en secondes
                     isPlaying: !isPaused,
                     title:     trackName,
                     artist:    "",
-                    duration:  audioFile.TotalTime.TotalSeconds
+                    duration:  audioFile.TotalTime.TotalSeconds      // en secondes
                 );
             }
             catch { }
@@ -449,7 +464,7 @@ client.OnReconnectFailed += () => LeaveLocally();   // abandon : quitte la room 
 
 try
 {
-    await client.ConnectAsync();
+    await client.ConnectAsync();   // lève UnauthorizedAccessException si l'application est refusée
     await client.JoinRoomAsync(
         code:         "ABC123",
         username:     "Mon Pseudo",
@@ -657,7 +672,7 @@ await _arcadeShare.NotifyMusicEndedAsync();
 
 | Étape | Qui | Action |
 |---|---|---|
-| 1 | L'utilisateur | Se connecte avec Discord sur la page [Mon compte](https://audio-arcade.fr.eu.org/compte), réserve son pseudo, puis clique sur **Lier une application** : un code s'affiche (valable **10 minutes**, à usage unique). |
+| 1 | L'utilisateur | Ouvre la page [Mon compte](https://audio-arcade.fr.eu.org/compte) du site, réserve son pseudo, puis clique sur **Lier une application** : un code s'affiche (valable **10 minutes**, à usage unique). |
 | 2 | Ton application | Envoie ce code au SDK avec `LinkAccountAsync`. Le SDK obtient un **jeton secret** et le remet à ton stockage sécurisé. |
 | 3 | Le SDK | Vérifie le jeton **automatiquement** à chaque connexion, avant de créer ou de rejoindre une room. |
 | 4 | L'utilisateur | Peut révoquer l'application à tout moment depuis **Applications connectées** sur son compte. À la connexion suivante, le SDK supprime le jeton local (`OnLinkRevoked`). |
@@ -763,18 +778,20 @@ bool linked = await client.VerifyLinkAsync(GetDeviceSerial());
 // sinon           : aucun jeton, ou service indisponible (la liaison enregistrée reste valable)
 ```
 
+Propriétés et méthodes utiles : `client.LinkedHandle`, `client.LinkedName`, `client.HasStoredLink`, `client.Unlink()` (oublier la liaison sur cet appareil), `room.HostHandle` (pseudo vérifié de l'hôte, dans `RoomJoinedResponse`) et `info.VerifiedHandle` (pseudo vérifié d'un invité, dans `GuestChangedResponse`).
+
 ### 4. Imposer le pseudo dans ton interface
 
-**Recommandation** : quand un compte est lié et possède un pseudo réservé, utilise ce pseudo à la place de la saisie libre, et verrouille le champ. Mémorise localement le dernier pseudo vérifié (`client.LinkedHandle`, `client.LinkedName`) pour l'afficher sans attendre une connexion. Le serveur refuse de toute façon un pseudo réservé à qui n'en est pas propriétaire : le verrouillage n'est qu'un confort, la protection est côté serveur.
+**Recommandation** : quand un compte est lié et possède un pseudo réservé, impose ce pseudo dans ton interface plutôt que de laisser l'utilisateur en saisir un autre, et verrouille le champ. Mémorise localement le dernier pseudo vérifié (`client.LinkedHandle`, `client.LinkedName`) pour l'afficher sans attendre une connexion. Le serveur refuse de toute façon un pseudo réservé à qui n'en est pas propriétaire : le verrouillage n'est qu'un confort, la protection est côté serveur.
 
 > ℹ️ La comparaison des pseudos ignore les majuscules, les accents et les séparateurs : `La_TNT`, `la-tnt` et `latnt` désignent le même pseudo.
 
 ### Plateforme déclarée
 
-Chaque liaison indique sa plateforme, affichée dans **Applications connectées** (« Windows », « Android »…). Le SDK la détecte automatiquement (Windows, macOS, Linux). Sur une autre plateforme, définis-la toi-même avant de lier :
+Chaque liaison indique sa plateforme, affichée dans **Applications connectées** (« Windows », « Android »…). Le SDK la détecte automatiquement (Windows, macOS, Linux). Sur une autre plateforme, définis-la toi-même avant de lier, par exemple :
 
 ```csharp
-client.Platform = "Windows";
+client.Platform = "Linux";
 ```
 
 ### Récapitulatif
@@ -795,7 +812,11 @@ client.Platform = "Windows";
 
 ## 8. Certification de l'application
 
-Le serveur sait si ton application est certifiée par Audio_Arcade. Cette information est **purement informative** : une application non certifiée continue de fonctionner. Elle te permet d'afficher un indicateur (accueil, paramètres, page des codes…) pour que l'utilisateur sache à qui il confie son code de session.
+Le serveur sait si ton application est certifiée par Audio_Arcade. Cette information est **purement informative** : une application non certifiée n'est pas bloquée et continue de fonctionner. Elle te permet d'afficher un indicateur (accueil, paramètres, page des codes…) pour que l'utilisateur sache à qui il confie son code de session.
+
+### Demande de certification
+
+Depuis l'[espace développeur](https://audio-arcade.fr.eu.org/developpeur), le propriétaire d'une application peut envoyer une demande préremplie. Le bot ouvre un salon privé dans la catégorie de certification ; le demandeur et le propriétaire configuré peuvent y échanger. L'équipe suit les huit contrôles dans le ticket. Les étapes bloquées par 🔒 peuvent être reprises séparément ; la certification n'est appliquée qu'après validation de toutes les étapes. Comme dans tout salon Discord, les membres ayant la permission Administrateur peuvent néanmoins voir le salon.
 
 ### Certification de ta propre application
 
@@ -812,10 +833,12 @@ bool? c = client.IsCertified;   // null tant qu'aucune connexion authentifiée n
 
 ### Statut public d'une application (par son nom)
 
+Le statut est public, sans connexion ni room, d'après le *nom* de l'application :
+
 ```csharp
 // Méthode statique : ni connexion, ni room, ni appId nécessaires
 string? status = await ArcadeShareClient.FetchCertificationStatusAsync("Audio_Arcade");
-// "certified" | "partial" | "unverified" | "revoked" | null (serveur injoignable)
+// "certified" | "partial" | "unverified" | "revoked" | null (inconnu ou hors ligne)
 ```
 
 | Statut | Signification |
@@ -824,7 +847,7 @@ string? status = await ArcadeShareClient.FetchCertificationStatusAsync("Audio_Ar
 | `partial` | Certification partielle |
 | `unverified` | Application non vérifiée / non certifiée |
 | `revoked` | Certification révoquée |
-| `null` | Statut indisponible (réseau ou serveur injoignable) |
+| `null` | Statut indisponible (inconnu, réseau ou serveur injoignable) |
 
 > ℹ️ Cette requête est publique et ne révèle jamais l'`appId`.
 
@@ -848,12 +871,12 @@ client.OnHostCertification += certified =>   // bool? : true / false / null (inc
 | `new ArcadeShareClient(appId)` | Crée un client (appId obligatoire) | Tous |
 | `new ArcadeShareClient(appId, linkStore)` | Crée un client avec compte lié (`ILinkTokenStore` facultatif) — **V4** | Tous |
 | `ConnectAsync()` | Connecte le WebSocket et authentifie l'application | Tous |
-| `CreateRoomAsync(username, deviceSerial)` | Crée une room via le WebSocket | Hôte |
+| `CreateRoomAsync(username, deviceSerial)` | Crée une room via le WebSocket (événement `OnRoomCreated`) | Hôte |
 | `CreatePermanentRoomAsync(username, deviceSerial)` | Crée une room permanente (max 2 par appareil). Retourne `(bool Ok, string? Code, string? Error)` | Hôte |
 | `GetMyRoomsAsync(deviceSerial)` | Liste les rooms permanentes de l'appareil | Hôte |
 | `RejoinRoomAsync(code, username, deviceSerial)` | Réactive une room permanente | Hôte |
 | `DeletePermanentRoomAsync(code, deviceSerial)` | Supprime définitivement une room permanente. Retourne `bool` | Hôte |
-| `SendStateAsync(position, isPlaying, title, artist, duration, ...)` | Envoie l'état de lecture | Hôte |
+| `SendStateAsync(position, isPlaying, title, artist, duration, artworkUrl, nextTitle)` | Envoie l'état de lecture (`position` et `duration` en **secondes**) | Hôte |
 | `UploadMusicAsync(filePath)` | Upload le fichier audio (envoi en flux). Retourne `bool` | Hôte |
 | `NotifyMusicEndedAsync()` | Signale la fin de piste | Hôte |
 | `JoinRoomAsync(code, username, deviceSerial)` | Envoie la demande d'entrée en tant qu'invité (confirmée par `OnRoomJoined`) | Invité |
@@ -961,6 +984,20 @@ client.OnHostCertification += certified =>   // bool? : true / false / null (inc
 |---|---|
 | **4.0.0** | Compte Audio_Arcade lié et pseudo vérifié (`ILinkTokenStore`, `LinkAccountAsync`, `VerifyLinkAsync`, `Unlink`, `OnLinkRevoked`). Protection des pseudos réservés. Plateforme déclarée (`Platform`). `HostHandle` et `VerifiedHandle`. Événement `OnReconnectFailed`. |
 | **3.x** | Exposition de la certification (`IsCertified`, `OnCertificationChanged`, `FetchCertificationStatusAsync`, `HostCertified`). Vérification de l'envoi de la musique. Reconnexion automatique. |
+
+---
+
+## 12. Limites
+
+| Élément | Valeur |
+|---|---|
+| Invités par room | 6 |
+| Rooms permanentes par appareil | 2 |
+| Pseudo | 2 à 24 caractères (certains pseudos sont réservés) |
+| Fichier audio envoyé | 200 Mo maximum |
+| Formats acceptés | mp3, flac, wav, ogg, aac, m4a, opus |
+| Pochette dans l'état de lecture | environ 200 000 caractères ; au-delà, elle est ignorée |
+| Musique après le départ de l'hôte | supprimée du serveur au bout de 5 minutes ; la room est conservée |
 
 ---
 
