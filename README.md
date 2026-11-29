@@ -1,5 +1,7 @@
 # Audio_Arcade_SDK
 
+[![Publish to NuGet](https://github.com/Audio-Arcade/ArcadeShare/actions/workflows/publish.yml/badge.svg)](https://github.com/Audio-Arcade/ArcadeShare/actions/workflows/publish.yml)
+
 ## Arcade Share
 
 > Partagez votre musique à distance, en temps réel, sans réseau commun — et gardez le contrôle total de votre session.
